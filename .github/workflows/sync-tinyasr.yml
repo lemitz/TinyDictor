@@ -1,0 +1,137 @@
+name: Sync upstream tinyasr
+
+on:
+  schedule:
+    # Каждое воскресенье в 06:00 UTC
+    - cron: "0 6 * * 0"
+  workflow_dispatch:
+    inputs:
+      auto_release:
+        description: "Поднять patch-версию и создать тег vX.Y.Z после успешной сборки (запустит Release)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    name: Check & verify upstream dkaraush/tinyasr
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check latest upstream commit
+        id: upstream
+        shell: pwsh
+        run: |
+          $current = (Get-Content vendor/tinyasr/.upstream-commit -Raw).Trim()
+          $resp = Invoke-RestMethod -Uri "https://api.github.com/repos/dkaraush/tinyasr/commits/main" -Headers @{ "User-Agent" = "dictor-sync-ci" }
+          $latest = $resp.sha.Trim()
+          $short = $latest.Substring(0, 8)
+          Write-Host "Current: $current"
+          Write-Host "Latest:  $latest ($short)"
+          "current=$current" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "latest=$latest"   | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "short=$short"     | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "changed=$($current -ne $latest)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Sync vendor/tinyasr sources and fetch models
+        if: steps.upstream.outputs.changed == 'True'
+        shell: pwsh
+        run: |
+          $latest = "${{ steps.upstream.outputs.latest }}"
+          $tmp = Join-Path $env:RUNNER_TEMP "tinyasr-upstream"
+          if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
+          git clone --depth 1 --filter=blob:none --no-checkout https://github.com/dkaraush/tinyasr.git $tmp
+          Push-Location $tmp
+          git sparse-checkout set --no-cone '/*' '!/models/' '!/web/'
+          git checkout $latest
+          Pop-Location
+
+          Remove-Item vendor/tinyasr/src -Recurse -Force
+          Copy-Item (Join-Path $tmp "src") vendor/tinyasr/src -Recurse -Force
+          Copy-Item (Join-Path $tmp "Cargo.toml") vendor/tinyasr/Cargo.toml -Force
+          Copy-Item (Join-Path $tmp "LICENSE") vendor/tinyasr/LICENSE -Force
+          Set-Content -LiteralPath vendor/tinyasr/.upstream-commit -Value $latest -NoNewline
+
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\fetch-models.ps1 -Force -ModelsOnly -Commit $latest
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.upstream.outputs.changed == 'True'
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+        if: steps.upstream.outputs.changed == 'True'
+
+      - name: Verify build, clippy, and tests on Windows
+        if: steps.upstream.outputs.changed == 'True'
+        env:
+          DICTOR_UPDATE_REPO: ${{ github.repository }}
+        run: |
+          cargo check --all-targets --locked
+          cargo clippy --no-deps --all-targets --locked -- -D warnings
+          cargo test --release --locked
+          cargo build --release --locked
+
+      - name: Bump patch version & tag release (optional)
+        if: steps.upstream.outputs.changed == 'True' && inputs.auto_release == true
+        shell: pwsh
+        run: |
+          $short = "${{ steps.upstream.outputs.short }}"
+          $latest = "${{ steps.upstream.outputs.latest }}"
+          $cargoToml = Get-Content Cargo.toml -Raw
+          if ($cargoToml -notmatch 'version = "(\d+)\.(\d+)\.(\d+)"') {
+            throw "Cannot parse version in Cargo.toml"
+          }
+          $newVer = "$($Matches[1]).$($Matches[2]).$([int]$Matches[3] + 1)"
+          $cargoToml = $cargoToml -replace 'version = "\d+\.\d+\.\d+"', "version = `"$newVer`""
+          Set-Content -LiteralPath Cargo.toml -Value $cargoToml -NoNewline
+
+          $lock = Get-Content Cargo.lock -Raw
+          $lock = [regex]::Replace($lock, '(name = "tinyasr-desktop"\r?\nversion = ")\d+\.\d+\.\d+(")', "`${1}$newVer`${2}", 1)
+          Set-Content -LiteralPath Cargo.lock -Value $lock -NoNewline
+
+          $rc = Get-Content assets/dictor.rc -Raw
+          $rcVerComma = ($newVer -replace '\.', ',') + ',0'
+          $rc = $rc -replace 'FILEVERSION \d+,\d+,\d+,\d+', "FILEVERSION $rcVerComma"
+          $rc = $rc -replace 'PRODUCTVERSION \d+,\d+,\d+,\d+', "PRODUCTVERSION $rcVerComma"
+          $rc = $rc -replace 'VALUE "FileVersion", "\d+\.\d+\.\d+"', "VALUE `"FileVersion`", `"$newVer`""
+          Set-Content -LiteralPath assets/dictor.rc -Value $rc -NoNewline
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add vendor/tinyasr Cargo.toml Cargo.lock assets/dictor.rc
+          git commit -m "chore(tinyasr): sync upstream to $short and release v$newVer"
+          git push origin HEAD
+          git tag "v$newVer"
+          git push origin "v$newVer"
+
+      - name: Open Pull Request (default safe mode)
+        if: steps.upstream.outputs.changed == 'True' && inputs.auto_release != true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $short = "${{ steps.upstream.outputs.short }}"
+          $latest = "${{ steps.upstream.outputs.latest }}"
+          $branch = "sync/tinyasr-$short"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b $branch
+          git add vendor/tinyasr
+          if (-not (git status --porcelain)) {
+            Write-Host "No source diff to commit."
+            exit 0
+          }
+          git commit -m "chore(tinyasr): update vendored tinyasr to $short"
+          git push origin $branch --force
+          gh pr create `
+            --title "chore(tinyasr): sync upstream to $short" `
+            --body "Автоматическое обновление \`vendor/tinyasr\` до коммита [\`$short\`](https://github.com/dkaraush/tinyasr/commit/$latest).`n`nСборка, \`clippy -D warnings\` и \`cargo test --release\` на \`windows-latest\` прошли успешно. После мержа поставь тег \`vX.Y.Z\`, чтобы \`release.yml\` выложил новый \`dictor.exe\` (приложение на Windows подхватит его само)." `
+            --base ${{ github.ref_name }} `
+            --head $branch

@@ -1,0 +1,8 @@
+/target
+/dist
+assets/models/*.gz
+assets/models/*.tmp
+**/*.rs.bk
+*.pdb
+.DS_Store
+Thumbs.db
