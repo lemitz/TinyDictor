@@ -79,6 +79,7 @@ jobs:
           cargo build --release --locked
 
       - name: Bump patch version & tag release (optional)
+        id: bump
         if: steps.upstream.outputs.changed == 'True' && inputs.auto_release == true
         shell: pwsh
         run: |
@@ -91,6 +92,7 @@ jobs:
           $newVer = "$($Matches[1]).$($Matches[2]).$([int]$Matches[3] + 1)"
           $cargoToml = $cargoToml -replace 'version = "\d+\.\d+\.\d+"', "version = `"$newVer`""
           Set-Content -LiteralPath Cargo.toml -Value $cargoToml -NoNewline
+          "version=$newVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
           $lock = Get-Content Cargo.lock -Raw
           $lock = [regex]::Replace($lock, '(name = "tinyasr-desktop"\r?\nversion = ")\d+\.\d+\.\d+(")', "`${1}$newVer`${2}", 1)
@@ -103,13 +105,32 @@ jobs:
           $rc = $rc -replace 'VALUE "FileVersion", "\d+\.\d+\.\d+"', "VALUE `"FileVersion`", `"$newVer`""
           Set-Content -LiteralPath assets/dictor.rc -Value $rc -NoNewline
 
+          $plist = Get-Content assets/macos/Info.plist -Raw
+          $plist = [regex]::Replace($plist, '(<key>CFBundleShortVersionString</key>\s*<string>)[^<]*(</string>)', ('${1}' + $newVer + '${2}'), 1)
+          $plist = [regex]::Replace($plist, '(<key>CFBundleVersion</key>\s*<string>)[^<]*(</string>)', ('${1}' + $newVer + '${2}'), 1)
+          Set-Content -LiteralPath assets/macos/Info.plist -Value $plist -NoNewline
+
+          $licenses = Get-Content THIRD_PARTY_LICENSES.md -Raw
+          if ($licenses -notmatch 'tinyasr-desktop \d+\.\d+\.\d+') {
+            throw "Cannot find the tinyasr-desktop version in THIRD_PARTY_LICENSES.md"
+          }
+          $licenses = [regex]::Replace($licenses, '(tinyasr-desktop )\d+\.\d+\.\d+', ('${1}' + $newVer), 1)
+          Set-Content -LiteralPath THIRD_PARTY_LICENSES.md -Value $licenses -NoNewline
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add vendor/tinyasr Cargo.toml Cargo.lock assets/dictor.rc
+          git add vendor/tinyasr Cargo.toml Cargo.lock assets/dictor.rc assets/macos/Info.plist THIRD_PARTY_LICENSES.md
           git commit -m "chore(tinyasr): sync upstream to $short and release v$newVer"
           git push origin HEAD
           git tag "v$newVer"
           git push origin "v$newVer"
+
+      - name: Start release workflow for the new tag
+        if: steps.upstream.outputs.changed == 'True' && inputs.auto_release == true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: gh workflow run release.yml --ref "v${{ steps.bump.outputs.version }}"
 
       - name: Open Pull Request (default safe mode)
         if: steps.upstream.outputs.changed == 'True' && inputs.auto_release != true

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability privately
+    url: https://github.com/lemitz/TinyDictor/security/advisories/new
+    about: Please do not report security issues in public issues.
+  - name: Releases and downloads
+    url: https://github.com/lemitz/TinyDictor/releases
+    about: Download the latest build and read release notes.

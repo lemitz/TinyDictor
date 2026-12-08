@@ -4,7 +4,7 @@ This document lists third-party models, vendored source code, and locked Rust cr
 
 ## 1. Models & Core Audio/ML Components
 
-- **tinyasr** (`vendor/tinyasr/`, commit `074a32767c4e9a1088355399156372b38ee09354`) — **GPL-3.0-or-later** (https://github.com/dkaraush/tinyasr). Includes `assets/models/en-ru-uk.tzf.gz` (Zipformer2, 63M parameters, int4). Trained primarily on ESPnet **YODAS v3** (`CC BY 3.0`: https://huggingface.co/datasets/espnet/yodas3).
+- **tinyasr** (`vendor/tinyasr/`, commit `5ee3fa3c24119d34ef9789da3b27111e1c1d40c8`) — **GPL-3.0-or-later** (https://github.com/dkaraush/tinyasr). Includes `assets/models/en-ru-uk.tzf.gz` (Zipformer2/Zapformer, 63M parameters, int4) and `assets/models/tinypar.tpar.gz` (paragraph and line-break model). The ASR model was trained primarily on ESPnet **YODAS v3** (`CC BY 3.0`: https://huggingface.co/datasets/espnet/yodas3).
 - **Silero VAD** (`assets/models/silero_vad.onnx.gz`) — **MIT License** (https://github.com/snakers4/silero-vad).
 - **Symphonia & symphonia-opus** — **MPL-2.0** (https://github.com/pdeljanov/Symphonia, https://crates.io/crates/symphonia-opus). Per **MPL-2.0 Section 3.3**, combined into a Larger Work under `GPL-3.0-or-later`; source code for the pinned versions recorded in `Cargo.lock` is available from the upstream links above.
 - **cpal** (`0.18.2`) & **hound** (`3.5.1`, dev/test dependency) — **Apache-2.0** (https://github.com/RustAudio/cpal, https://github.com/ruuda/hound).
@@ -48,7 +48,7 @@ This document lists third-party models, vendored source code, and locked Rust cr
 ### GPL-3.0-or-later (2)
 
 - `tinyasr 0.1.0`
-- `tinyasr-desktop 0.1.0` — https://github.com/sefga/dictor-tinyasr
+- `tinyasr-desktop 0.3.0` — https://github.com/lemitz/TinyDictor
 
 ### MIT (16)
 
@@ -112,7 +112,7 @@ This document lists third-party models, vendored source code, and locked Rust cr
 - `serde 1.0.229` — https://github.com/serde-rs/serde
 - `serde_core 1.0.229` — https://github.com/serde-rs/serde
 - `serde_derive 1.0.229` — https://github.com/serde-rs/serde
-- `serde_json 1.0.154` — https://github.com/serde-rs/json
+- `serde_json 1.0.157` — https://github.com/serde-rs/json
 - `serde_spanned 1.1.3` — https://github.com/toml-rs/toml
 - `shlex 2.0.1` — https://github.com/comex/rust-shlex
 - `simdutf8 0.1.5` — https://github.com/rusticstuff/simdutf8
