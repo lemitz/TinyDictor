@@ -105,11 +105,6 @@ jobs:
           $rc = $rc -replace 'VALUE "FileVersion", "\d+\.\d+\.\d+"', "VALUE `"FileVersion`", `"$newVer`""
           Set-Content -LiteralPath assets/dictor.rc -Value $rc -NoNewline
 
-          $plist = Get-Content assets/macos/Info.plist -Raw
-          $plist = [regex]::Replace($plist, '(<key>CFBundleShortVersionString</key>\s*<string>)[^<]*(</string>)', ('${1}' + $newVer + '${2}'), 1)
-          $plist = [regex]::Replace($plist, '(<key>CFBundleVersion</key>\s*<string>)[^<]*(</string>)', ('${1}' + $newVer + '${2}'), 1)
-          Set-Content -LiteralPath assets/macos/Info.plist -Value $plist -NoNewline
-
           $licenses = Get-Content THIRD_PARTY_LICENSES.md -Raw
           if ($licenses -notmatch 'tinyasr-desktop \d+\.\d+\.\d+') {
             throw "Cannot find the tinyasr-desktop version in THIRD_PARTY_LICENSES.md"
@@ -119,7 +114,7 @@ jobs:
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add vendor/tinyasr Cargo.toml Cargo.lock assets/dictor.rc assets/macos/Info.plist THIRD_PARTY_LICENSES.md
+          git add vendor/tinyasr Cargo.toml Cargo.lock assets/dictor.rc THIRD_PARTY_LICENSES.md
           git commit -m "chore(tinyasr): sync upstream to $short and release v$newVer"
           git push origin HEAD
           git tag "v$newVer"

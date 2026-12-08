@@ -74,48 +74,9 @@ jobs:
           name: dictor-windows-x64
           path: release-win/dictor.exe
 
-  build-macos:
-    name: Build macOS Apple Silicon (arm64)
-    needs: verify-release
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with:
-          path: assets/models
-          key: tinyasr-models-${{ hashFiles('vendor/tinyasr/.upstream-commit') }}
-      - name: Fetch tinyasr models
-        run: bash scripts/fetch-models.sh --models-only
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-darwin
-          components: clippy
-      - uses: Swatinem/rust-cache@v2
-      - name: Check
-        run: cargo check --all-targets --locked
-      - name: Clippy
-        run: cargo clippy --no-deps --all-targets --locked -- -D warnings
-      - name: Test (release)
-        run: cargo test --release --locked
-      - name: Build and package Dictor.app
-        run: bash scripts/build-macos-app.sh --target aarch64-apple-darwin --package
-      - name: Verify architecture and system-only dylibs
-        run: |
-          lipo -archs dist/Dictor.app/Contents/MacOS/dictor | grep -qx "arm64"
-          if otool -L dist/Dictor.app/Contents/MacOS/dictor | tail -n +2 | grep -vE '^[[:space:]]+(/System/Library/|/usr/lib/)'; then
-            echo "Found unexpected non-system dylib dependency!" >&2
-            exit 1
-          fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dictor-macos-arm64
-          path: |
-            dist/Dictor-macos-arm64.zip
-            dist/Dictor-macos-arm64.dmg
-
   publish-release:
-    name: Attach binaries and checksums
-    needs: [build-windows, build-macos]
+    name: Attach Windows binary and checksums
+    needs: build-windows
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -126,32 +87,27 @@ jobs:
         with:
           name: dictor-windows-x64
           path: release-assets
-      - uses: actions/download-artifact@v4
-        with:
-          name: dictor-macos-arm64
-          path: release-assets
       - name: Prepare checksums and license notices
         run: |
           cp LICENSE NOTICE THIRD_PARTY_LICENSES.md release-assets/
           cd release-assets
-          sha256sum dictor.exe Dictor-macos-arm64.zip Dictor-macos-arm64.dmg > SHA256SUMS.txt
+          sha256sum dictor.exe > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: Create or update GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: "Dictor ${{ github.ref_name }} — Windows x64 & macOS Apple Silicon"
+          name: "Dictor ${{ github.ref_name }} — Windows x64"
           generate_release_notes: true
           draft: false
           prerelease: false
           overwrite_files: true
           body: |
-            ## Dictor ${{ github.ref_name }} — Windows x64 & macOS Apple Silicon
+            ## Dictor ${{ github.ref_name }} — Windows x64
 
             Offline speech recognition on your device with `tinyasr`, Silero VAD and `tinypar`.
 
             ### Downloads
             - **Windows 10/11 x64:** `dictor.exe` — portable, with models embedded.
-            - **macOS 13+ (Apple Silicon):** `Dictor-macos-arm64.dmg` or `Dictor-macos-arm64.zip`.
             - **Integrity and licenses:** `SHA256SUMS.txt`, `LICENSE`, `NOTICE` and `THIRD_PARTY_LICENSES.md`.
             - **License:** GPL-3.0-or-later.
 
@@ -159,13 +115,12 @@ jobs:
 
             ---
 
-            ## Диктор ${{ github.ref_name }} — Windows x64 и macOS Apple Silicon
+            ## Диктор ${{ github.ref_name }} — Windows x64
 
             Офлайн-распознавание речи на устройстве с `tinyasr`, Silero VAD и `tinypar`.
 
             ### Скачать
             - **Windows 10/11 x64:** `dictor.exe` — портативная сборка со встроенными моделями.
-            - **macOS 13+ (Apple Silicon):** `Dictor-macos-arm64.dmg` или `Dictor-macos-arm64.zip`.
             - **Проверка и лицензии:** `SHA256SUMS.txt`, `LICENSE`, `NOTICE` и `THIRD_PARTY_LICENSES.md`.
             - **Лицензия:** GPL-3.0-or-later.
 
