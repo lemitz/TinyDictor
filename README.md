@@ -1,54 +1,62 @@
-# Диктор (Dictor) v0.3.0 — офлайн-диктовка для Windows на `tinyasr` v9
+<h1 align="center">Dictor</h1>
 
-Форк [`sefga/dictor-tinyasr`](https://github.com/sefga/dictor-tinyasr) под лицензией **GPL-3.0-or-later** с обновлённым движком **`tinyasr` v9**, нейросетевой разбивкой на абзацы **`tinypar`** и **двухуровневым автообновлением** (модели + релизы `.exe`) без единого стороннего сетевого или крипто-крейта.
+<p align="center">
+  Native offline speech-to-text for Windows 10/11 x64 and macOS 13+ on Apple Silicon.<br>
+  Powered by <a href="https://github.com/dkaraush/tinyasr">tinyasr</a>; recognition runs on your device.
+</p>
 
-## Что умеет
-- **Полностью локально и без зависимостей:** один портативный `dictor.exe` (~38 МиБ, статический CRT `+crt-static`), без Python, Electron, FFmpeg и видеокарты (`0 ГБ VRAM`).
-- **Диктовка «как в Telegram» в любом окне Windows** (Chrome / Arena / Telegram Desktop / VS Code / Obsidian / блокнот):
-  - **`Ctrl + Win` (удержание)** — Push-to-Talk;
-  - **`Ctrl + Win` (короткое нажатие)** — режим «свободные руки» (как свайп к замку, до 15 минут);
-  - **`Esc`** — отмена записи;
-  - Плавающая мини-панель (`WS_EX_NOACTIVATE`) на Direct2D с уровнем микрофона и живым текстом без перехвата фокуса;
-  - Безопасная вставка `Ctrl+V` с полным сохранением и восстановлением буфера обмена (скриншоты, файлы, HTML/RTF).
-- **Абзацы и сплошной текст (`tinypar` ~700 КБ):**
-  - Встроена новая модель `tinypar.tpar.gz` (`TPAR4`, 4-слойный int4-трансформер, zero unsafe);
-  - Переключатель **«Разбивать на абзацы (tinypar)»** в меню трея и в «Настройках» работает **мгновенно без перезагрузки моделей** (также применяется к импорту аудиофайлов и аварийному восстановлению WAV);
-  - После любой длинной диктовки (`≥ 300` символов, где `tinypar` расставил переносы) в меню трея автоматически появляется пункт **«Скопировать прошлую (без абзацев)»** *(или **«с абзацами»**, если режим был выключен)* — перенаговаривать ничего не нужно.
-- **Двухуровневый автоапдейтер (чистый Rust + нативный Windows `WinHTTP`):**
-  1. **Модели (`en-ru-uk.tzf.gz`, `silero_vad.onnx.gz`, `tinypar.tpar.gz`)** напрямую из `dkaraush/tinyasr/models/`:
-     - Запрос с `ETag` (`304 Not Modified` не тратит лимит GitHub API);
-     - Строгая проверка **git blob SHA-1** скачанного файла;
-     - **Пробная загрузка (`dry-load`)** в `tinyasr::Models` **до** записи в `%APPDATA%\TinyASR Desktop\models\` — если upstream выпустит несовместимый формат (`TZF10` и т. п.), старая рабочая модель останется нетронутой;
-     - **Горячая перезагрузка (`ReloadModels`)** без перезапуска приложения (если идёт диктовка — дожидается её завершения).
-     - На старте при любой ошибке override-файла автоматический откат на встроенные в `.exe` веса.
-  2. **Приложение / движок (`dictor.exe`)** из GitHub Releases твоего репозитория:
-     - При сборке в GitHub Actions `DICTOR_UPDATE_REPO` автоматически зашивается из `github.repository` *(также можно задать вручную в `%APPDATA%\TinyASR Desktop\config.json` → `"update_repo": "owner/repo"`)*.
-     - Проверяет `releases/latest` (с `ETag`), скачивает `SHA256SUMS.txt` и `dictor.exe`, строго сверяет **SHA-256** и заголовок `MZ`, подменяет бинарь скрытым скриптом с откатом при ошибке.
-     - Фоновая проверка (раз в 24 часа, через ~12 с после старта) **никогда не перехватывает фокус** модальным окном — показывает только тихую пилюлю и пункт `★ Установить обновление vX.Y.Z…` в трее. Можно полностью выключить галочкой для 100% air-gapped офлайна.
-- **Автосинхронизация с upstream в GitHub Actions (`.github/workflows/sync-tinyasr.yml`):**
-  - Каждое воскресенье в `06:00 UTC` (или вручную через *Actions → Run workflow*) проверяет свежий коммит `dkaraush/tinyasr`, подтягивает `vendor/tinyasr`, прогоняет `cargo check` + `clippy -- -D warnings` + `cargo test --release` + `cargo build --release` на `windows-latest` и открывает PR *(либо сразу поднимает версию и ставит тег `vX.Y.Z`, если включить `auto_release: true`)*.
-- **Офлайн-расшифровка аудиофайлов** (MP3, Opus, M4A, WAV, FLAC, AAC, OGG, AIFF, CAF, MP4, WebM, MKV) в отдельном фоновом потоке параллельно с живой диктовкой + WAV-чекпоинты и crash recovery.
+<p align="center">
+  <a href="https://github.com/lemitz/TinyDictor/releases"><img src="https://img.shields.io/github/v/release/lemitz/TinyDictor?label=release&color=8b8cff" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20%7C%20macOS%20arm64-0078d4" alt="Windows 10/11 and macOS Apple Silicon">
+  <img src="https://img.shields.io/badge/built%20with-Rust-000000?logo=rust" alt="Built with Rust">
+  <img src="https://img.shields.io/badge/speech%20recognition-on--device-2ea043" alt="On-device speech recognition">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/lemitz/TinyDictor?color=2ea043" alt="GPL-3.0-or-later"></a>
+  <a href="https://github.com/lemitz/TinyDictor/actions/workflows/ci.yml"><img src="https://github.com/lemitz/TinyDictor/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+</p>
 
-## Быстрый старт через GitHub Actions (без установки Rust)
+<p align="center">
+  <b>English</b> · <a href="README.ru.md">Русский</a>
+</p>
 
-Модели (`~35 МиБ`) намеренно **не** хранятся в git — CI сам скачивает их по пину `vendor/tinyasr/.upstream-commit` и кэширует.
+---
 
-1. Создай новый репозиторий на GitHub *(публичный или приватный; при публичном распространении сохраняй лицензию `GPL-3.0-or-later`)*.
-2. Запушь папку проекта и поставь первый тег:
-   ```bash
-   git init -b main
-   git add .
-   git commit -m "feat: dictor v0.3.0 with tinyasr v9, tinypar paragraphs, and auto-updater"
-   git remote add origin https://github.com/<ТВОЙ_НИК>/<РЕПО>.git
-   git push -u origin main
-   git tag v0.3.0
-   git push origin v0.3.0
-   ```
-3. Через ~4–6 минут в разделе **Releases** появится готовый **`dictor.exe`** + **`SHA256SUMS.txt`** (со встроенными `en-ru-uk`, `silero_vad`, `tinypar` и уже зашитым адресом твоего репозитория для автообновлений).
+Dictor turns speech into text directly on your computer. It uses local `tinyasr` models for recognition, so microphone audio and transcripts are not sent to a speech service. The app can contact GitHub to check for model and application updates; automatic checks can be disabled in Settings. See [Security and privacy](SECURITY.md) for exactly what is stored and what reaches the network.
 
-## Локальная сборка на Windows 10/11 x64
+## Features
 
-Требуются **Rust (MSVC toolchain)** и **Visual Studio Build Tools + Windows SDK**:
+**Dictation anywhere**
+- A global shortcut starts dictation in the app you are using: **Ctrl + Win** by default on Windows and **Option + Command** on macOS.
+- Hold the shortcut for push-to-talk, or tap it to toggle hands-free dictation. **Esc** cancels the current recording.
+- A small floating overlay shows the microphone level and optional live text without taking focus.
+- The recognized text is pasted into the previous app; Dictor snapshots and restores the clipboard around the paste.
+
+**Local recognition and audio import**
+- On-device speech recognition with `tinyasr` (Zipformer2/Zapformer, `en-ru-uk`), Silero VAD and the optional `tinypar` paragraph formatter.
+- Choose automatic Russian/English detection, Russian or English. Paragraph formatting can be toggled without reloading the models.
+- Transcribe audio files in a separate worker while continuing to dictate: MP3, Opus, M4A, WAV, FLAC, AAC, OGG, AIFF, CAF, MP4, WebM and MKV.
+- WAV checkpoints let Dictor recover an interrupted recording and retry recognition.
+
+**Native desktop app**
+- Native Windows and macOS interfaces, tray/menu-bar controls, configurable shortcut and microphone, optional launch at login, history and draft recovery.
+- Model updates are checked against the `tinyasr` upstream. On Windows, Dictor can also check for and install app updates from GitHub Releases; on macOS, it opens the release page for a manual update.
+
+## Download and run
+
+Download the latest build from [GitHub Releases](https://github.com/lemitz/TinyDictor/releases/latest):
+
+- **Windows 10/11 x64:** `dictor.exe` — portable, with the recognition models embedded.
+- **macOS 13+ (Apple Silicon):** `Dictor-macos-arm64.dmg` or `Dictor-macos-arm64.zip`.
+- **`SHA256SUMS.txt`** lists checksums for the release binaries. License and third-party notices are included with each release.
+
+On macOS, allow microphone access and grant Accessibility permission for the global shortcut. Release builds are not signed with a trusted Developer ID or notarized, so macOS may show a Gatekeeper warning; Windows builds are not Authenticode-signed and may prompt SmartScreen. See [SECURITY.md](SECURITY.md).
+
+## Build from source
+
+The compressed model weights are intentionally not stored in Git. Fetch the pinned models before building; the pin is recorded in [`vendor/tinyasr/.upstream-commit`](vendor/tinyasr/.upstream-commit).
+
+### Windows 10/11 x64
+
+Requires Rust stable with the MSVC toolchain, Visual Studio Build Tools and the Windows SDK.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\fetch-models.ps1 -ModelsOnly
@@ -58,19 +66,39 @@ cargo test --release --locked
 cargo build --release --locked
 ```
 
-Готовый файл: `target\release\dictor.exe`.  
-*(Чтобы зашить репозиторий автообновления при локальной сборке: `$env:DICTOR_UPDATE_REPO = "owner/repo"` перед `cargo build`.)*
+The executable is `target\release\dictor.exe`.
 
-## Где лежат данные приложения
-Рядом с `dictor.exe` ничего не создаётся. Всё хранится в `%APPDATA%\TinyASR Desktop\`:
-- `config.json` — настройки (`auto_paragraphs`, `auto_check_updates`, `update_repo`, хоткей и т. д.)
-- `models/` — обновлённые модели (`en-ru-uk.tzf.gz`, `silero_vad.onnx.gz`, `tinypar.tpar.gz`)
-- `updates/` — временный каталог скачанных обновлений `.exe`
-- `updater_state.json` — `ETag` и время последней проверки (24h cooldown)
-- `history.json`, `draft.json`, `Recordings/`, `app.log` (лог без текста речи)
+### macOS Apple Silicon
 
-## Лицензия и благодарности
-**GNU GPL v3.0 or later** (`LICENSE`). Подробная атрибуция исходников и моделей — в [`NOTICE`](NOTICE) и [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md):
-- Основа: [`sefga/dictor-tinyasr`](https://github.com/sefga/dictor-tinyasr) (Mikhail Sokolskii & contributors)
-- Движок и модели: [`dkaraush/tinyasr`](https://github.com/dkaraush/tinyasr) (commit `5ee3fa3c`, engine v9, `en-ru-uk`, `tinypar`)
-- VAD: [`snakers4/silero-vad`](https://github.com/snakers4/silero-vad) (MIT)
+Requires Rust stable and the Xcode command-line tools.
+
+```bash
+bash scripts/fetch-models.sh --models-only
+cargo check --all-targets --locked
+cargo clippy --no-deps --all-targets -- -D warnings
+cargo test --release --locked
+bash scripts/build-macos-app.sh --target aarch64-apple-darwin --package
+```
+
+The packaged app and release archives are written to `dist/`.
+
+## Data and privacy
+
+Dictation and file transcription run locally. Dictor does not upload microphone audio or transcripts. Its update checker makes HTTPS requests to GitHub for model metadata and downloads, plus application-release information; on Windows it can also download the app binary for installation. Turn off **automatic update checks** in Settings to stop background checks; a manual check remains available.
+
+App data is stored outside the install directory:
+
+- Windows: `%APPDATA%\TinyASR Desktop\`
+- macOS: `~/Library/Application Support/TinyASR Desktop/`
+
+This can contain `config.json`, the last ten items in `history.json`, recovery data in `draft.json`, technical diagnostics in `app.log`, and `Recordings/` with WAV audio plus recognized `.txt` files. Recordings are kept until you delete them; disabling history does not disable recording files. These files are not encrypted by Dictor. See [SECURITY.md](SECURITY.md) before using it with sensitive material.
+
+## License and acknowledgements
+
+Dictor is distributed under **GNU GPL-3.0-or-later**; see [`LICENSE`](LICENSE). Upstream and model attribution is in [`NOTICE`](NOTICE), and the dependency inventory and third-party license texts are in [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
+
+- Original Dictor project: [`sefga/dictor-tinyasr`](https://github.com/sefga/dictor-tinyasr).
+- Recognition engine and models: [`dkaraush/tinyasr`](https://github.com/dkaraush/tinyasr), pinned to commit `5ee3fa3c24119d34ef9789da3b27111e1c1d40c8`.
+- Voice activity detection: [`snakers4/silero-vad`](https://github.com/snakers4/silero-vad).
+
+See the [changelog](CHANGELOG.md), [contribution guide](CONTRIBUTING.md) and [security policy](SECURITY.md).

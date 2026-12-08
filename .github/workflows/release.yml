@@ -4,14 +4,44 @@ on:
   push:
     tags:
       - "v*"
+  release:
+    types: [published]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 env:
   DICTOR_UPDATE_REPO: ${{ github.repository }}
 
 jobs:
+  verify-release:
+    name: Verify release metadata
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require a vX.Y.Z tag matching Cargo.toml
+        env:
+          RELEASE_REF: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          package_version="$(awk -F '"' '/^version = / { print $2; exit }' Cargo.toml)"
+          if [[ ! "$RELEASE_REF" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a vX.Y.Z release tag, got: $RELEASE_REF" >&2
+            exit 1
+          fi
+          if [[ "$RELEASE_REF" != "v$package_version" ]]; then
+            echo "Release tag $RELEASE_REF does not match Cargo.toml version $package_version" >&2
+            exit 1
+          fi
+          if ! grep -Fq "VALUE \"FileVersion\", \"$package_version\"" assets/dictor.rc; then
+            echo "Windows file version in assets/dictor.rc is not $package_version" >&2
+            exit 1
+          fi
+
   build-windows:
     name: Build Windows x64
+    needs: verify-release
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -46,6 +76,7 @@ jobs:
 
   build-macos:
     name: Build macOS Apple Silicon (arm64)
+    needs: verify-release
     runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
@@ -83,7 +114,7 @@ jobs:
             dist/Dictor-macos-arm64.dmg
 
   publish-release:
-    name: Publish GitHub Release
+    name: Attach binaries and checksums
     needs: [build-windows, build-macos]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
@@ -105,19 +136,38 @@ jobs:
           cd release-assets
           sha256sum dictor.exe Dictor-macos-arm64.zip Dictor-macos-arm64.dmg > SHA256SUMS.txt
           cat SHA256SUMS.txt
-      - name: Create GitHub Release
+      - name: Create or update GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: "Dictor ${{ github.ref_name }} (Windows x64 & macOS Apple Silicon)"
+          name: "Dictor ${{ github.ref_name }} — Windows x64 & macOS Apple Silicon"
           generate_release_notes: true
+          draft: false
+          prerelease: false
+          overwrite_files: true
           body: |
-            ## Диктор (Dictor) ${{ github.ref_name }} — Windows x64 & macOS Apple Silicon
+            ## Dictor ${{ github.ref_name }} — Windows x64 & macOS Apple Silicon
 
-            Локальная офлайн-диктовка на чистом **Rust** (`tinyasr` v9 Zipformer2/Zapformer `en-ru-uk` + `Silero VAD` + `tinypar`).
+            Offline speech recognition on your device with `tinyasr`, Silero VAD and `tinypar`.
+
+            ### Downloads
+            - **Windows 10/11 x64:** `dictor.exe` — portable, with models embedded.
+            - **macOS 13+ (Apple Silicon):** `Dictor-macos-arm64.dmg` or `Dictor-macos-arm64.zip`.
+            - **Integrity and licenses:** `SHA256SUMS.txt`, `LICENSE`, `NOTICE` and `THIRD_PARTY_LICENSES.md`.
+            - **License:** GPL-3.0-or-later.
+
+            Dictation and audio transcription run locally. The app contacts GitHub only for update checks and downloads. See [the security and privacy policy](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/SECURITY.md).
+
+            ---
+
+            ## Диктор ${{ github.ref_name }} — Windows x64 и macOS Apple Silicon
+
+            Офлайн-распознавание речи на устройстве с `tinyasr`, Silero VAD и `tinypar`.
 
             ### Скачать
-            - **Windows 10/11 x64:** [`dictor.exe`](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/dictor.exe) — единый портативный `.exe` со встроенными весами (~38 МиБ) и встроенным автообновлением моделей и релизов (`SHA256SUMS.txt`).
-            - **macOS (Apple Silicon / arm64):** [`Dictor-macos-arm64.dmg`](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/Dictor-macos-arm64.dmg) или [`Dictor-macos-arm64.zip`](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/Dictor-macos-arm64.zip).
+            - **Windows 10/11 x64:** `dictor.exe` — портативная сборка со встроенными моделями.
+            - **macOS 13+ (Apple Silicon):** `Dictor-macos-arm64.dmg` или `Dictor-macos-arm64.zip`.
+            - **Проверка и лицензии:** `SHA256SUMS.txt`, `LICENSE`, `NOTICE` и `THIRD_PARTY_LICENSES.md`.
+            - **Лицензия:** GPL-3.0-or-later.
 
-            Контрольные суммы: `SHA256SUMS.txt`. Лицензия: `GPL-3.0-or-later` (`LICENSE`, `NOTICE`, `THIRD_PARTY_LICENSES.md`).
+            Диктовка и расшифровка аудио выполняются локально. Приложение обращается к GitHub только для проверки и загрузки обновлений. См. [политику безопасности и приватности](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/SECURITY.ru.md).
           files: release-assets/*
