@@ -20,16 +20,19 @@ jobs:
     name: Check & verify upstream dkaraush/tinyasr
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
       - name: Check latest upstream commit
         id: upstream
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $current = (Get-Content vendor/tinyasr/.upstream-commit -Raw).Trim()
-          $resp = Invoke-RestMethod -Uri "https://api.github.com/repos/dkaraush/tinyasr/commits/main" -Headers @{ "User-Agent" = "dictor-sync-ci" }
+          # Аутентифицированный запрос: анонимный лимит GitHub API (60/час на IP) на общих раннерах часто исчерпан.
+          $resp = Invoke-RestMethod -Uri "https://api.github.com/repos/dkaraush/tinyasr/commits/main" -Headers @{ "User-Agent" = "dictor-sync-ci"; "Authorization" = "Bearer $env:GH_TOKEN"; "Accept" = "application/vnd.github+json" }
           $latest = $resp.sha.Trim()
           $short = $latest.Substring(0, 8)
           Write-Host "Current: $current"
