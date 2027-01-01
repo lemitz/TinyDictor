@@ -19,7 +19,7 @@ jobs:
     name: Verify release metadata
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Require a vX.Y.Z tag matching Cargo.toml
         env:
           RELEASE_REF: ${{ github.ref_name }}
@@ -44,8 +44,8 @@ jobs:
     needs: verify-release
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
         with:
           path: assets/models
           key: tinyasr-models-${{ hashFiles('vendor/tinyasr/.upstream-commit') }}
@@ -69,7 +69,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path release-win | Out-Null
           Copy-Item "target\release\dictor.exe" "release-win\dictor.exe" -Force
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dictor-windows-x64
           path: release-win/dictor.exe
@@ -82,8 +82,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: dictor-windows-x64
           path: release-assets
@@ -94,7 +94,7 @@ jobs:
           sha256sum dictor.exe > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: Create or update GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: "Dictor ${{ github.ref_name }} — Windows x64"
           generate_release_notes: true
