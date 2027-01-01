@@ -47,3 +47,22 @@ jobs:
         with:
           name: dictor-windows-x64
           path: target/release/dictor.exe
+
+  verify-artifact:
+    # Validate release asset preparation without making a release.
+    if: github.event_name == 'pull_request'
+    needs: windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: dictor-windows-x64
+          path: release-assets
+      - name: Prepare and verify checksums and license notices
+        run: |
+          test -s release-assets/dictor.exe
+          cp LICENSE NOTICE THIRD_PARTY_LICENSES.md release-assets/
+          cd release-assets
+          sha256sum dictor.exe > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
